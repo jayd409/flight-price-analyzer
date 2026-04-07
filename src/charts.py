@@ -1,0 +1,96 @@
+import matplotlib.pyplot as plt
+import seaborn as sns
+import pandas as pd
+import numpy as np
+import sys
+import os
+sys.path.insert(0, os.path.dirname(__file__))
+from utils import save_html
+
+def chart_price_vs_days(df):
+    fig, ax = plt.subplots(figsize=(11, 5))
+    binned = df.groupby(pd.cut(df['days_until_departure'], bins=15))['price'].mean()
+    ax.plot(range(len(binned)), binned.values, marker='o', color='steelblue', linewidth=2)
+    ax.set_xlabel('Days Until Departure (binned)')
+    ax.set_ylabel('Avg Price ($)')
+    ax.set_title('Flight Price vs Days Until Departure')
+    ax.grid(True, alpha=0.3)
+    return fig
+
+def chart_airline_boxplot(df):
+    fig, ax = plt.subplots(figsize=(11, 5))
+    airlines = sorted(df['airline'].unique())
+    data_by_airline = [df[df['airline'] == a]['price'].values for a in airlines]
+    bp = ax.boxplot(data_by_airline, labels=airlines, patch_artist=True)
+    for patch in bp['boxes']:
+        patch.set_facecolor('lightblue')
+    ax.set_ylabel('Price ($)')
+    ax.set_title('Price Distribution by Airline')
+    ax.grid(True, alpha=0.3, axis='y')
+    return fig
+
+def chart_monthly_heatmap(df):
+    df = df.copy()
+    df['month'] = df['date'].dt.month
+    pivot = df.pivot_table(values='price', index='route', columns='month', aggfunc='mean')
+    fig, ax = plt.subplots(figsize=(12, 6))
+    sns.heatmap(pivot, annot=True, fmt='.0f', cmap='RdYlGn_r', ax=ax, cbar_kws={'label': 'Avg Price'})
+    ax.set_title('Monthly Price Index Heatmap (Route vs Month)')
+    return fig
+
+def chart_price_by_cabin(df):
+    fig, ax = plt.subplots(figsize=(10, 5))
+    cabins = sorted(df['cabin'].unique())
+    data_by_cabin = [df[df['cabin'] == c]['price'].values for c in cabins]
+    bp = ax.boxplot(data_by_cabin, labels=cabins, patch_artist=True)
+    for patch in bp['boxes']:
+        patch.set_facecolor('lightyellow')
+    ax.set_ylabel('Price ($)')
+    ax.set_title('Price Distribution by Cabin Class')
+    ax.grid(True, alpha=0.3, axis='y')
+    return fig
+
+def chart_cheapest_routes(df):
+    fig, ax = plt.subplots(figsize=(10, 6))
+    route_avg = df.groupby('route')['price'].mean().nsmallest(5)
+    ax.barh(route_avg.index, route_avg.values, color='darkgreen', alpha=0.7)
+    ax.set_xlabel('Avg Price ($)')
+    ax.set_title('Top 5 Cheapest Routes')
+    return fig
+
+def chart_holiday_comparison(df):
+    fig, ax = plt.subplots(figsize=(10, 5))
+    holiday_prices = df[df['is_holiday']]['price'].mean()
+    normal_prices = df[~df['is_holiday']]['price'].mean()
+    ax.bar(['Holiday', 'Normal'], [holiday_prices, normal_prices],
+          color=['crimson', 'steelblue'], alpha=0.7)
+    ax.set_ylabel('Avg Price ($)')
+    ax.set_title('Holiday vs Normal Departure Price Comparison')
+    return fig
+
+def build_dashboard(df):
+    from analysis import by_route_stats, airline_ranking, cheapest_booking_window
+
+    route_stats = by_route_stats(df)
+    best_route = route_stats.loc[route_stats['avg_price'].idxmin()]
+    window = cheapest_booking_window(df)
+    best_window = window.loc[window['avg_price_in_window'].idxmin()]
+
+    charts = [
+        ('Price vs Days Until Departure', chart_price_vs_days(df)),
+        ('Price Distribution by Airline', chart_airline_boxplot(df)),
+        ('Monthly Price Index', chart_monthly_heatmap(df)),
+        ('Price by Cabin Class', chart_price_by_cabin(df)),
+        ('Top 5 Cheapest Routes', chart_cheapest_routes(df)),
+        ('Holiday vs Normal Pricing', chart_holiday_comparison(df)),
+    ]
+
+    kpis = [
+        ('Total Records', f"{len(df):,}"),
+        ('Best Route', best_route['route']),
+        ('Avg Price', f"${df['price'].mean():.0f}"),
+        ('Best Booking Window', best_window['cheapest_window']),
+    ]
+
+    save_html(charts, 'Flight Price Analyzer Dashboard', kpis,
+             'outputs/flight_dashboard.html')
