@@ -21,7 +21,10 @@ def chart_airline_boxplot(df):
     fig, ax = plt.subplots(figsize=(11, 5))
     airlines = sorted(df['airline'].unique())
     data_by_airline = [df[df['airline'] == a]['price'].values for a in airlines]
-    bp = ax.boxplot(data_by_airline, labels=airlines, patch_artist=True)
+    _lbls = airlines
+    bp = ax.boxplot(data_by_airline, patch_artist=True)
+    ax.set_xticks(range(1, len(_lbls) + 1))
+    ax.set_xticklabels(_lbls)
     for patch in bp['boxes']:
         patch.set_facecolor('lightblue')
     ax.set_ylabel('Price ($)')
@@ -42,7 +45,10 @@ def chart_price_by_cabin(df):
     fig, ax = plt.subplots(figsize=(10, 5))
     cabins = sorted(df['cabin'].unique())
     data_by_cabin = [df[df['cabin'] == c]['price'].values for c in cabins]
-    bp = ax.boxplot(data_by_cabin, labels=cabins, patch_artist=True)
+    _lbls = cabins
+    bp = ax.boxplot(data_by_cabin, patch_artist=True)
+    ax.set_xticks(range(1, len(_lbls) + 1))
+    ax.set_xticklabels(_lbls)
     for patch in bp['boxes']:
         patch.set_facecolor('lightyellow')
     ax.set_ylabel('Price ($)')
