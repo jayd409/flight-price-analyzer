@@ -8,13 +8,19 @@ sys.path.insert(0, os.path.dirname(__file__))
 from utils import save_html
 
 def chart_price_vs_days(df):
+    from analysis import booking_window_summary
+    s = booking_window_summary(df)
     fig, ax = plt.subplots(figsize=(11, 5))
-    binned = df.groupby(pd.cut(df['days_until_departure'], bins=15))['price'].mean()
-    ax.plot(range(len(binned)), binned.values, marker='o', color='steelblue', linewidth=2)
-    ax.set_xlabel('Days Until Departure (binned)')
-    ax.set_ylabel('Avg Price ($)')
-    ax.set_title('Flight Price vs Days Until Departure')
-    ax.grid(True, alpha=0.3)
+    colors = ['#10B981' if v == s['price_index'].min() else 'steelblue' for v in s['price_index']]
+    ax.bar(s['booking_window'].astype(str), s['price_index'], color=colors)
+    ax.axhline(100, color='#555', linestyle='--', linewidth=1, label='Typical fare for route & cabin')
+    for i, v in enumerate(s['price_index']):
+        ax.text(i, v + 1, f'{v:.0f}', ha='center')
+    ax.set_ylim(0, s['price_index'].max() * 1.15)
+    ax.set_xlabel('Days booked before departure')
+    ax.set_ylabel('Price index (100 = typical)')
+    ax.set_title('Price by Booking Window')
+    ax.legend(loc='lower right')
     return fig
 
 def chart_airline_boxplot(df):
@@ -75,12 +81,12 @@ def chart_holiday_comparison(df):
     return fig
 
 def build_dashboard(df):
-    from analysis import by_route_stats, airline_ranking, cheapest_booking_window
+    from analysis import by_route_stats, booking_window_summary
 
     route_stats = by_route_stats(df)
     best_route = route_stats.loc[route_stats['avg_price'].idxmin()]
-    window = cheapest_booking_window(df)
-    best_window = window.loc[window['avg_price_in_window'].idxmin()]
+    windows = booking_window_summary(df)
+    best = windows.loc[windows['price_index'].idxmin()]
 
     charts = [
         ('Price vs Days Until Departure', chart_price_vs_days(df)),
@@ -95,7 +101,7 @@ def build_dashboard(df):
         ('Total Records', f"{len(df):,}"),
         ('Best Route', best_route['route']),
         ('Avg Price', f"${df['price'].mean():.0f}"),
-        ('Best Booking Window', best_window['cheapest_window']),
+        ('Cheapest Booking Window', f"{best['booking_window']} out"),
     ]
 
     save_html(charts, 'Flight Price Analyzer Dashboard', kpis,
